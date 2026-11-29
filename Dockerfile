@@ -18,7 +18,7 @@ RUN bun install --frozen-lockfile --production \
  && mkdir -p /rootfs/tmp/sessions /rootfs/media
 
 # Statically linked FFmpeg/ffprobe (libx264 + native AAC, HLS muxer), multi-arch.
-FROM mwader/static-ffmpeg:8.0@sha256:415a41fa3167b890b9703d20bd0f00bf1e9dab8a4b6c27fef1445b2bf5f1ab4a AS ffmpeg
+FROM mwader/static-ffmpeg:9.1@sha256:dd09509d8c2152bfa601c8c20e3dd166bde906d37951b9f7e8bbd922267f5ac9 AS ffmpeg
 
 # Static tini, checksum-verified per architecture.
 FROM scratch AS tini-amd64
