@@ -259,6 +259,8 @@ Plus the default process metrics, prefixed `wavy_`.
 | `PEAKS_MAX_DURATION_SEC` | `7200` | Files longer than this get no waveform (`422 too_long`). |
 | `PEAKS_TIMEOUT_MS` | `60000` | A waveform decode running longer than this is killed (`502`). |
 | `CORS_ORIGINS` | `*` | Allowed browser origins, comma-separated. A list (not `*`) also allows credentials, so a load balancer's sticky-session cookie works cross-origin. |
+| `PEER_SECRET` | | Turns on pod-to-pod forwarding: session ids name their pod, and a pod that gets a request for a session it doesn't hold forwards it there, so playback doesn't depend on a sticky cookie. Same value on every pod, at least 16 characters. |
+| `POD_IP` / `PEER_ADDRESS` | | With `PEER_SECRET`: this pod's IP (Kubernetes `status.podIP`; the port is `PORT`), or a full `host:port` the other pods can reach. |
 | `AUTH_MODE` | `none` | `jwt` requires an access token to start playback; `none` is open. |
 | `JWT_JWKS_FILE` / `JWT_JWKS` / `JWT_JWKS_URL` | | The main server's public keys: a JWKS file, inline JWKS JSON, or a URL (cached 10 min, refetched for an unknown `kid`). |
 | `JWT_ALGORITHMS` | `EdDSA` | Accepted `alg` values, comma-separated: `EdDSA`, `Ed25519`, `ES256`, `ES384`, `ES512`, `RS256`, `PS256`. |

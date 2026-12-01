@@ -51,6 +51,20 @@ spec:
           envFrom:
             - configMapRef:
                 name: wavy-server-env
+          # Pod-to-pod forwarding (README "Sticky sessions"): a request that reaches a
+          # pod without its session is passed to the session's pod, so playback does
+          # not depend on the sticky cookie. Off until the wavy-peer-secret Secret exists.
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: PEER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: wavy-peer-secret
+                  key: secret
+                  optional: true
           # Requests equal limits (Guaranteed QoS): CFS throttling makes
           # real-time encodes stutter. Memory: ~200 MB base + ~600 MB per
           # concurrent 1080p transcode, for MAX_TRANSCODES=4.

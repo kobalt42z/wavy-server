@@ -11,6 +11,7 @@ import { resolveMediaPath, stripRootPrefix, type MediaFile } from "./media-path.
 import { isRemoteUrl, openRemote, redactRemote, redactUrl, remoteInputArgs, serveRemote } from "./remote.ts";
 import type { Metrics } from "./metrics.ts";
 import { computePeaks } from "./peaks.ts";
+import { sessionForwarder } from "./peers.ts";
 import { PlaybackAnalyzer, unsupportedError } from "./playback.ts";
 import type { PlaybackRules } from "./rules.ts";
 import type { Session, SessionManager } from "./sessions.ts";
@@ -27,6 +28,7 @@ const FILES_PREFIX = "/api/files/";
 const PEAKS_QUEUE_WAIT_MS = 15_000;
 /** Path segment of a direct session's file. Can't clash with SEGMENT_NAME or the playlist. */
 const SESSION_FILE_NAME = "file";
+const SESSION_GONE = "The session does not exist or has ended.";
 
 export function createApp({ config, rules, metrics, sessions }: AppDeps) {
   const analyzer = new PlaybackAnalyzer(
@@ -69,6 +71,19 @@ export function createApp({ config, rules, metrics, sessions }: AppDeps) {
       maxAge: 600,
     }),
   );
+  // A session lives on one pod. With PEER_SECRET, a pod that gets a request for a session
+  // it doesn't hold forwards it to the session's pod (src/peers.ts), so viewers don't
+  // depend on the load balancer's sticky cookie. Before authentication: that pod checks.
+  app.use(
+    "/api/sessions/*",
+    sessionForwarder({
+      peer: config.peer,
+      hasSession: (id) => sessions.get(id) !== undefined,
+      metrics,
+      headersTimeoutMs: config.playlistWaitMs + 15_000,
+      gone: () => Response.json({ error: "not_found", reason: SESSION_GONE }, { status: 404 }),
+    }),
+  );
   // Access tokens: see src/auth.ts. Only the endpoints that take a path check one;
   // session URLs are their own credential.
   app.use("/api/*", authenticate);
@@ -109,7 +124,7 @@ export function createApp({ config, rules, metrics, sessions }: AppDeps) {
   const sessionFor = (c: Context<AppEnv>): Session => {
     const s = sessions.get(c.req.param("id") ?? "");
     // Someone else's session looks the same as a missing one.
-    if (!s || !canUseSession(c.get("user"), s.ownerId)) throw notFound("The session does not exist or has ended.");
+    if (!s || !canUseSession(c.get("user"), s.ownerId)) throw notFound(SESSION_GONE);
     return s;
   };
 

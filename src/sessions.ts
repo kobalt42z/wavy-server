@@ -1,5 +1,4 @@
 import type { Subprocess } from "bun";
-import { randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Config } from "./config.ts";
@@ -9,6 +8,7 @@ import { ByteStore, type StoreHandle } from "./byte-store.ts";
 import { buildHlsArgs, parseProgressSpeed, PLAYLIST_NAME } from "./hls.ts";
 import { ApiError } from "./http/errors.ts";
 import { log } from "./log.ts";
+import { newSessionId } from "./peers.ts";
 import type { MediaFile } from "./media-path.ts";
 import type { Metrics } from "./metrics.ts";
 import { redactRemote, remoteInputArgs } from "./remote.ts";
@@ -129,7 +129,7 @@ export class SessionManager {
       }
     }
 
-    const id = randomBytes(18).toString("base64url");
+    const id = newSessionId(this.cfg.peer);
     const t = this.now();
     const session: Session = {
       id,

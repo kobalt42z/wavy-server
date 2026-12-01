@@ -83,6 +83,12 @@ export function createMetrics() {
       help: "Size of the remote block store folder (REMOTE_STORE_DIR), as of the last check.",
       registers: [registry],
     }),
+    sessionsForwarded: new Counter({
+      name: "wavy_session_requests_forwarded_total",
+      help: "Session requests that reached a pod without the session and were forwarded to its pod (result ok or unreachable).",
+      labelNames: ["result"] as const,
+      registers: [registry],
+    }),
     probeResults: new Counter({
       name: "wavy_probe_results_total",
       help: "Files probed, by chosen mode and file extension.",

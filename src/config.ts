@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { StoreConfig } from "./byte-store.ts";
 import { DEFAULT_CA_FILE, type RemoteConfig } from "./remote.ts";
+import { peerAddress, type PeerConfig } from "./peers.ts";
 
 /** Runtime settings, read from environment variables. See README "Configuration". */
 export interface Config {
@@ -55,6 +56,11 @@ export interface Config {
   remote: RemoteConfig;
   /** Where the bytes of remote files are kept (src/byte-store.ts). */
   remoteStore: StoreConfig;
+  /**
+   * Pod-to-pod forwarding (src/peers.ts): set when PEER_SECRET is. Session ids then name
+   * their pod, and any pod forwards a session's requests to it.
+   */
+  peer?: PeerConfig;
 }
 
 /** Algorithms a token may be signed with. Asymmetric only: wavy holds no signing key. */
@@ -124,13 +130,22 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new Error("AUTH_MODE=jwt needs the main server's public keys: set JWT_JWKS_FILE, JWT_JWKS or JWT_JWKS_URL");
   }
   if (jwksUrl && !/^https?:\/\//.test(jwksUrl)) throw new Error(`JWT_JWKS_URL must be an http(s) URL (got "${jwksUrl}")`);
+  const port = int("PORT", 8080, 0);
+  let peer: PeerConfig | undefined;
+  const peerSecret = env.PEER_SECRET?.trim();
+  if (peerSecret) {
+    if (peerSecret.length < 16) throw new Error("PEER_SECRET must be at least 16 characters");
+    const self = env.PEER_ADDRESS?.trim() || (env.POD_IP?.trim() ? peerAddress(env.POD_IP.trim(), port) : "");
+    if (!self) throw new Error("PEER_SECRET needs this pod's address: set POD_IP (Kubernetes downward API status.podIP) or PEER_ADDRESS (host:port)");
+    peer = { secret: peerSecret, self };
+  }
   const cacheUrl = (env.REMOTE_CACHE_URL ?? "").trim().replace(/\/+$/, "");
   if (cacheUrl && !/^https?:\/\/[^/?#]+$/.test(cacheUrl)) {
     throw new Error(`REMOTE_CACHE_URL must be an http(s) origin like http://wavy-cache:8080 (got "${cacheUrl}")`);
   }
 
   return {
-    port: int("PORT", 8080, 0),
+    port,
     mediaRoot: str("MEDIA_ROOT", "/media"),
     sessionsDir: str("SESSIONS_DIR", join(tmpdir(), "sessions")),
     ffmpegPath: str("FFMPEG_PATH", "ffmpeg"),
@@ -181,5 +196,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       maxTokenAgeSec: int("JWT_MAX_TOKEN_AGE_SEC", 900, 1),
       jwksCooldownSec: int("JWT_JWKS_COOLDOWN_SEC", 30, 0),
     },
+    peer,
   };
 }

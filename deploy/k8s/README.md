@@ -45,6 +45,8 @@ deploy/k8s/
    kubectl -n wavy create secret generic wavy-token-keys --from-file=jwks.json=keys/jwks.json
    # optional, for TLS on the ingress:
    kubectl -n wavy create secret tls wavy-server-tls --cert=tls.crt --key=tls.key
+   # pod-to-pod forwarding, so a lost sticky cookie doesn't lose the session:
+   kubectl -n wavy create secret generic wavy-peer-secret --from-literal=secret="$(openssl rand -hex 32)"
    ```
 
 3. Apply: `kubectl apply -k deploy/k8s/overlays/prod`.
@@ -106,6 +108,14 @@ entry using `behavior: replace`.
   credentialed requests anyway). Then turn on credentials in the player:
   `withCredentials: true` in `WavyPlayer`, `[streamCredentials]="true"` on the
   Angular directive.
+- **Pod-to-pod forwarding** (Secret `wavy-peer-secret`, step 2): the cookie only
+  works when the browser sends it on every request. When it doesn't (credentials
+  off, a cross-site page, the video element loading a direct file), Envoy picks a pod
+  per connection, so requests on a new connection land on a random pod and get 404.
+  With `PEER_SECRET` set, each session id names its pod (signed with the secret), and
+  a pod that gets a request for a session it doesn't hold forwards it there. The
+  cookie still saves that extra hop when it works. `wavy_session_requests_forwarded_total`
+  counts forwarded requests: a high rate means the cookie isn't reaching the proxy.
 - If a session is lost anyway (its pod restarted, or a request reached another pod),
   `WavyPlayer` starts a new one at the same position.
 - A pod at its transcode cap returns `503`. ingress-nginx retries that request on

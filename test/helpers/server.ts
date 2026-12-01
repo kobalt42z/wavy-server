@@ -42,7 +42,7 @@ export async function startServer(mediaRoot: string, overrides: Partial<Config> 
   const sessions = new SessionManager(config, metrics);
   await sessions.init();
   const app = createApp({ config, rules: loadRules(), metrics, sessions });
-  const server = Bun.serve({ port: 0, fetch: app.fetch, idleTimeout: 60 });
+  const server = Bun.serve({ port: config.port, fetch: app.fetch, idleTimeout: 60 });
   return {
     base: `http://127.0.0.1:${server.port}`,
     config,
