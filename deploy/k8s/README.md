@@ -108,6 +108,9 @@ entry using `behavior: replace`.
   credentialed requests anyway). Then turn on credentials in the player:
   `withCredentials: true` in `WavyPlayer`, `[streamCredentials]="true"` on the
   Angular directive.
+- Envoy's cookie has no SameSite attribute, so browsers treat it as Lax and block it
+  when the web app is on another site. The HTTPProxy's `cookieRewritePolicies` adds
+  `SameSite=None; Secure` (HTTPS only).
 - **Pod-to-pod forwarding** (Secret `wavy-peer-secret`, step 2): the cookie only
   works when the browser sends it on every request. When it doesn't (credentials
   off, a cross-site page, the video element loading a direct file), Envoy picks a pod

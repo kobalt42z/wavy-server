@@ -7,6 +7,11 @@
 # Same origin (wavy under a path of the web app's host): cookies come back on their
 # own. Another origin: set CORS_ORIGINS to the web app's origin (the service then
 # allows credentials) and turn on withCredentials in the player.
+#
+# Envoy's cookie has no SameSite attribute, so browsers treat it as Lax and drop it
+# when the web app is on another site. cookieRewritePolicies adds SameSite=None and
+# Secure (needs HTTPS). Pod-to-pod forwarding (PEER_SECRET) covers the requests that
+# still come without the cookie.
 apiVersion: projectcontour.io/v1
 kind: HTTPProxy
 metadata:
@@ -24,6 +29,10 @@ spec:
           port: 80
       loadBalancerPolicy:
         strategy: Cookie
+      cookieRewritePolicies:
+        - name: X-Contour-Session-Affinity
+          sameSite: None
+          secure: true
       timeoutPolicy:
         # A playlist request waits up to PLAYLIST_WAIT_MS (15 s) for FFmpeg's first
         # segment, and segments can be slow after a seek. Contour's default is 15 s.
