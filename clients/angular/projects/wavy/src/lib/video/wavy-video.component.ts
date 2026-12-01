@@ -45,6 +45,7 @@ const optionalNumber = (v: unknown) => (v === undefined || v === null || v === '
     class: 'wavy-video',
     '[attr.tabindex]': "controls() === 'custom' ? 0 : null",
     '[class.wavy-video--idle]': 'controlsHidden()',
+    '[style.--_wavy-video-ratio]': 'ratio()',
     '(mousemove)': 'poke()',
     '(mouseleave)': 'hideSoon(0)',
     '(keydown)': 'onKey($event)',
@@ -130,14 +131,18 @@ const optionalNumber = (v: unknown) => (v === undefined || v === null || v === '
       position: relative;
       display: block;
       overflow: hidden;
-      aspect-ratio: var(--wavy-video-aspect-ratio, 16 / 9);
+      aspect-ratio: var(--wavy-video-aspect-ratio, var(--_wavy-video-ratio, 16 / 9));
       background: var(--wavy-video-bg, #000);
       color: var(--_fg);
       border-radius: var(--wavy-video-radius, 8px);
       font: 13px/1.3 var(--wavy-video-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
       outline: none;
     }
-    video { display: block; width: 100%; height: 100%; object-fit: contain; background: transparent; }
+    /* Fill the container in any layout (flex, grid, inline). The video element is out of the
+       flow, so the player never takes the 300×150 size it has before its metadata loads.
+       :where() keeps this overridable by any width the page sets on wavy-video. */
+    :where(:host) { width: var(--wavy-video-width, 100%); max-width: 100%; }
+    video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; background: transparent; }
     button { font: inherit; color: inherit; cursor: pointer; }
     button:focus-visible, input:focus-visible { outline: 2px solid var(--_accent); outline-offset: 2px; }
     .wavy-video__big-play {
@@ -256,6 +261,12 @@ export class WavyVideoComponent {
   /** Probe on load to show the duration and refuse unsupported files early (default true). */
   readonly probeOnLoad = input(true, { transform: booleanAttribute });
   readonly rates = input<readonly number[]>([1, 1.25, 1.5, 2, 0.5]);
+  /**
+   * Shape of the player before and during playback, e.g. `16 / 9`, `'4 / 3'` or `1.5`.
+   * By default it's the video's own shape once the probe (or the video's metadata) gives it,
+   * and 16:9 until then. The `--wavy-video-aspect-ratio` CSS property overrides both.
+   */
+  readonly aspectRatio = input<string | number | undefined>(undefined);
 
   readonly playbackError = output<PlaybackError>();
   /** The probe result, once known. */
@@ -274,6 +285,8 @@ export class WavyVideoComponent {
   readonly ctl = signal<MediaController | null>(null);
   private readonly scrub = signal<number | null>(null);
   private readonly idle = signal(false);
+  /** Width / height of the video, from the probe or the loaded metadata. */
+  private readonly naturalRatio = signal<number | null>(null);
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly playing = computed(() => this.ctl()?.playing() ?? false);
@@ -285,6 +298,13 @@ export class WavyVideoComponent {
   readonly rate = computed(() => this.ctl()?.rate() ?? 1);
   readonly position = computed(() => this.scrub() ?? this.ctl()?.position() ?? 0);
   readonly duration = computed(() => this.ctl()?.duration() ?? NaN);
+  /** The aspect-ratio value the host uses, or null for the 16:9 default. */
+  readonly ratio = computed(() => {
+    const r = this.aspectRatio();
+    if (typeof r === 'number') return Number.isFinite(r) && r > 0 ? String(r) : null;
+    if (typeof r === 'string' && r.trim()) return r.trim();
+    return this.naturalRatio()?.toString() ?? null;
+  });
   readonly controlsHidden = computed(() => this.idle() && this.playing() && !this.message());
   readonly timeLabel = computed(() => `${formatTime(this.position())} / ${formatTime(this.duration())}`);
   readonly seekMax = computed(() => {
@@ -329,13 +349,16 @@ export class WavyVideoComponent {
         this.hideSoon();
       };
       const onPause = () => this.poke();
+      const onMetadata = () => this.setNaturalSize(media.videoWidth, media.videoHeight);
       media.addEventListener('play', onPlay);
       media.addEventListener('pause', onPause);
+      media.addEventListener('loadedmetadata', onMetadata);
       this.ctl.set(c);
       destroyRef.onDestroy(() => {
         offResume();
         media.removeEventListener('play', onPlay);
         media.removeEventListener('pause', onPause);
+        media.removeEventListener('loadedmetadata', onMetadata);
         clearTimeout(this.idleTimer);
         this.focus.release(c);
         c.destroy();
@@ -351,6 +374,7 @@ export class WavyVideoComponent {
       const probe = this.probeOnLoad();
       if (!c) return;
       untracked(() => {
+        this.naturalRatio.set(null);
         c.setSource(path || null, { start, audioTrack });
         if (!path) return;
         if (autoplay) {
@@ -365,6 +389,7 @@ export class WavyVideoComponent {
             if (cancelled) return;
             this.probed.emit(res);
             c.knownDuration(res.duration);
+            this.setNaturalSize(res.video?.width, res.video?.height);
             if (res.mode === 'unsupported') {
               const e = new PlaybackError('unsupported', res.reason || "This file can't be played in the browser.");
               c.error.set(e);
@@ -414,6 +439,10 @@ export class WavyVideoComponent {
     if (typeof document === 'undefined') return;
     if (document.fullscreenElement) void document.exitFullscreen?.();
     else void this.host.requestFullscreen?.().catch(() => {});
+  }
+
+  private setNaturalSize(width: number | null | undefined, height: number | null | undefined): void {
+    if (width && height && width > 0 && height > 0) this.naturalRatio.set(width / height);
   }
 
   protected onScrub(e: Event): void {

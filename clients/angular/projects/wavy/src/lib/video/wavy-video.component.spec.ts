@@ -58,6 +58,7 @@ class FakeHls {
   template: `<wavy-video
     [path]="path()"
     [start]="start()"
+    [aspectRatio]="ratio()"
     (playbackError)="errors.push($event)"
     (resumed)="resumes.push($event)"
   />`,
@@ -65,6 +66,7 @@ class FakeHls {
 class Host {
   path = signal('cctv/cam3.dav');
   start = signal<number | undefined>(undefined);
+  ratio = signal<string | undefined>(undefined);
   errors: PlaybackError[] = [];
   resumes: number[] = [];
 }
@@ -183,6 +185,30 @@ describe('WavyVideoComponent', () => {
   it('reports a forbidden file as soon as it is probed', async () => {
     await create({ 'GET /api/probe': () => [403, { error: 'forbidden', reason: 'Your access token does not cover this file.' }] });
     expect(el.querySelector('.wavy-video__error p')!.textContent).toContain('access token');
+  });
+
+  it('takes its shape from the probe before anything plays', async () => {
+    await create({
+      'GET /api/probe': () => [200, { mode: 'direct', duration: 60, reason: '', video: { width: 640, height: 480 } }],
+    });
+    const host = el.querySelector('wavy-video') as HTMLElement;
+    expect(fixture.debugElement.children[0].componentInstance.ratio()).toBe(String(640 / 480));
+    expect(host.style.getPropertyValue('--_wavy-video-ratio')).toBe(String(640 / 480));
+  });
+
+  it('keeps the 16:9 default until the shape is known, and [aspectRatio] wins', async () => {
+    await create();
+    const cmp = fixture.debugElement.children[0].componentInstance as WavyVideoComponent;
+    expect(cmp.ratio()).toBeNull();
+    const video = el.querySelector('video')!;
+    Object.defineProperty(video, 'videoWidth', { configurable: true, value: 1920 });
+    Object.defineProperty(video, 'videoHeight', { configurable: true, value: 800 });
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await settle();
+    expect(cmp.ratio()).toBe(String(1920 / 800));
+    fixture.componentInstance.ratio.set('4 / 3');
+    await settle();
+    expect(cmp.ratio()).toBe('4 / 3');
   });
 
   it('changing the path stops the old session', async () => {
