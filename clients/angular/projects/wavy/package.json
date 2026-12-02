@@ -1,6 +1,6 @@
 {
   "name": "@wavy/angular",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Angular video and voice-message audio players for the wavy playback service.",
   "keywords": ["angular", "video", "audio", "hls", "waveform", "wavy"],
   "license": "UNLICENSED",

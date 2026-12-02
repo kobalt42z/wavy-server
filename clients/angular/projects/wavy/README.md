@@ -191,6 +191,7 @@ controls (`controls="native"`) don't know about that offset.
 | `probeOnLoad` | `boolean` | `true` | Probe when `path` is set, to show the duration and report unplayable files early. |
 | `exclusive` | `boolean` | `false` | Pause other Wavy players when this one starts. |
 | `rates` | `number[]` | `[1, 1.25, 1.5, 2, 0.5]` | Speeds the speed button cycles through. |
+| `aspectRatio` | `string \| number` | probed shape, else 16:9 | Shape of the player, e.g. `16 / 9` or `1.5`. |
 
 **Outputs**: `playbackError` (`PlaybackError`), `probed` (`ProbeResponse`), `started`,
 `ended`, `resumed` (position in seconds of a session restart).
@@ -202,12 +203,19 @@ controls (`controls="native"`) don't know about that offset.
 **Keyboard** (when the player has focus): space or `k` play/pause, `←` / `→` 5 s,
 `m` mute, `f` full screen.
 
-**Styling**: the player fills its container's width at 16:9. CSS custom properties:
+**Sizing**: the player fills its container's width in any layout (block, flex, grid), before
+and during playback, so it doesn't jump when the video starts. Its shape is 16:9 until the
+probe (or the video's metadata) gives the file's own shape. Set `aspectRatio` (for example
+`aspectRatio="4 / 3"`) to fix the shape, or `--wavy-video-aspect-ratio` to override both. A
+`width` set on `wavy-video` in your styles still wins; `--wavy-video-width` does the same.
+
+**Styling**: CSS custom properties:
 
 ```css
 wavy-video {
   --wavy-video-accent: #e53935;     /* played part of the seek bar */
-  --wavy-video-aspect-ratio: 4 / 3;
+  --wavy-video-aspect-ratio: 4 / 3;  /* overrides the probed shape and [aspectRatio] */
+  --wavy-video-width: 640px;         /* default 100%, never wider than the container */
   --wavy-video-radius: 0;
   --wavy-video-bg: #000;
   --wavy-video-fg: #fff;
