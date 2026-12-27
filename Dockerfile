@@ -11,7 +11,7 @@ ARG TINI_VERSION=v0.19.0
 
 # Install production dependencies with the Debian Bun image; only the bun binary and
 # node_modules are kept (Bun needs nothing but glibc).
-FROM oven/bun:1.4.2-slim@sha256:cb3bbbb08e13a4a2ff400f24c7a2a1d5efa83f6ef8544d52d95a519631e2fc61 AS deps
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production \
